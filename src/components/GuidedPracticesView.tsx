@@ -1,14 +1,19 @@
 import { useMemo, useState } from 'react';
 import {
+  BookOpen,
   Check,
+  CheckCircle2,
   CheckSquare,
+  ClipboardList,
   Code2,
   Copy,
   Download,
   Eye,
   HelpCircle,
   PlayCircle,
+  RotateCcw,
   ShieldAlert,
+  Sparkles,
   Square,
 } from 'lucide-react';
 import {
@@ -18,15 +23,8 @@ import {
   type SimulatorPreset,
 } from '../data/guidedPractices';
 import { generatePracticeMarkdown } from '../sim/markdownExport';
-import {
-  evaluateMaterialBridge,
-  evaluatePcbDesign,
-  measureMultimeter,
-  TEST_MATERIALS,
-  type DiagnosticScenario,
-  type SolderJointQuality,
-  type TestMaterialId,
-} from '../sim/electronics';
+import { PRACTICE_SCIENCE_MAP } from '../data/practiceScienceData';
+import { PracticeCustomSimulator } from './practices/PracticeCustomSimulator';
 
 interface GuidedPracticesViewProps {
   presentationMode: boolean;
@@ -53,6 +51,8 @@ export function GuidedPracticesView({
   const [viewMode, setViewMode] = useState<'classroom' | 'markdown' | 'quiz'>('classroom');
   const [copied, setCopied] = useState(false);
   const [revealedPredictions, setRevealedPredictions] = useState<Record<string, boolean>>({});
+  const [stepProgress, setStepProgress] = useState<Record<string, boolean>>({});
+  const [showScienceDetails, setShowScienceDetails] = useState<boolean>(true);
   const [checklist, setChecklist] = useState<Record<string, boolean>>({
     esquema: false,
     polaridad: false,
@@ -60,6 +60,21 @@ export function GuidedPracticesView({
     corto: false,
     fuente: false,
   });
+
+  const toggleStep = (practiceId: string, stepIdx: number) => {
+    const key = `${practiceId}-step-${stepIdx}`;
+    setStepProgress((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const markAllPracticeSteps = (practiceId: string, stepsCount: number, done: boolean) => {
+    setStepProgress((prev) => {
+      const next = { ...prev };
+      for (let i = 0; i < stepsCount; i++) {
+        next[`${practiceId}-step-${i}`] = done;
+      }
+      return next;
+    });
+  };
 
   const filteredPractices = useMemo(() => {
     if (levelFilter === 'Todos') return GUIDED_PRACTICES;
@@ -74,6 +89,14 @@ export function GuidedPracticesView({
   const markdownText = useMemo(
     () => generatePracticeMarkdown(activePractice),
     [activePractice]
+  );
+
+  const scienceInsight = PRACTICE_SCIENCE_MAP[activePractice.stageNumber];
+  const completedStepCount = activePractice.steps.filter(
+    (_, idx) => stepProgress[`${activePractice.id}-step-${idx}`]
+  ).length;
+  const stepPercent = Math.round(
+    (completedStepCount / Math.max(1, activePractice.steps.length)) * 100
   );
 
   const handleCopyMarkdown = async () => {
@@ -398,46 +421,232 @@ export function GuidedPracticesView({
               </div>
             </div>
 
-            {/* Pasos guiados con Simulador */}
+            {/* Simulador interactivo dedicado a esta práctica */}
             <div className="border-b border-slate-100 pb-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-display text-base font-semibold text-slate-900">
-                  Secuencia guiada y simulación
-                </h3>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-sky-600" aria-hidden="true" />
+                  <h3 className="font-display text-base font-semibold text-slate-900">
+                    Simulación interactiva de la práctica
+                  </h3>
+                </div>
                 <button
                   type="button"
                   onClick={() => onLaunchPreset(activePractice.simulatorPreset)}
-                  className="text-xs font-semibold text-sky-700 hover:underline underline-offset-4"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-sky-800 hover:underline underline-offset-4"
                 >
-                  {activePractice.simulatorPreset.label} →
+                  Abrir entorno completo en banco de pruebas →
                 </button>
               </div>
-              <div className="mt-3 flex flex-col gap-4">
-                <EmbeddedPracticeSim
-                  preset={activePractice.simulatorPreset}
-                  onLaunchFull={() => onLaunchPreset(activePractice.simulatorPreset)}
-                />
-                <div className="space-y-3">
-                  {activePractice.steps.map((step, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-lg border border-slate-200 bg-white p-3.5"
-                    >
-                      <h4 className="text-sm font-semibold text-slate-900">
-                        {step.title}
-                      </h4>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-700">
-                        {step.instruction}
-                      </p>
-                      <p className="mt-1.5 text-xs text-slate-500">
-                        <strong className="font-medium text-slate-700">Qué observar:</strong>{' '}
-                        {step.observe}
-                      </p>
+
+              {/* Dedicated authentic simulator for this specific practice */}
+              <PracticeCustomSimulator
+                practice={activePractice}
+                onLaunchFullWorkspace={() => onLaunchPreset(activePractice.simulatorPreset)}
+              />
+            </div>
+
+            {/* Fundamento Científico y Pedagógico Maker Academy */}
+            {scienceInsight && (
+              <div className="rounded-xl border border-sky-200/80 bg-gradient-to-br from-sky-50/50 via-white to-blue-50/30 p-4 border-b border-slate-100">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-sky-600" aria-hidden="true" />
+                    <h3 className="font-display text-sm font-semibold text-slate-900">
+                      Fundamento Científico y Pedagógico Maker
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowScienceDetails((s) => !s)}
+                    className="text-xs font-medium text-sky-700 hover:underline"
+                  >
+                    {showScienceDetails ? 'Ocultar explicación' : 'Ver explicación científica'}
+                  </button>
+                </div>
+
+                {showScienceDetails && (
+                  <div className="mt-3 flex flex-col gap-3 text-xs leading-relaxed">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="rounded-lg bg-white/90 p-2.5 border border-sky-100 shadow-xs">
+                        <span className="font-semibold text-slate-800">Principio físico:</span>{' '}
+                        <span className="text-slate-600">{scienceInsight.principle}</span>
+                      </div>
+                      <div className="rounded-lg bg-white/90 p-2.5 border border-sky-100 shadow-xs">
+                        <span className="font-semibold text-slate-800">Ley / Ecuación:</span>{' '}
+                        <span className="font-mono text-sky-800">{scienceInsight.formula}</span>
+                      </div>
                     </div>
-                  ))}
+
+                    <p className="text-slate-700">
+                      <strong className="font-semibold text-slate-900">¿Por qué funciona así?</strong>{' '}
+                      {scienceInsight.explanation}
+                    </p>
+
+                    <div className="rounded-lg bg-amber-50/80 p-2.5 border border-amber-200/60 text-amber-900 text-xs">
+                      <strong className="font-semibold">💡 Enfoque pedagógico Maker:</strong>{' '}
+                      {scienceInsight.makerPedagogy}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Secuencia guiada de pasos con seguimiento interactivo */}
+            <div className="border-b border-slate-100 pb-5">
+              <div className="mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-base font-semibold text-slate-900">
+                    Secuencia guiada paso a paso
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Marca cada paso conforme lo verifiques en el simulador interactivo o en tu protoboard real.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      markAllPracticeSteps(
+                        activePractice.id,
+                        activePractice.steps.length,
+                        completedStepCount < activePractice.steps.length
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    {completedStepCount === activePractice.steps.length
+                      ? 'Desmarcar todos'
+                      : 'Marcar todos listos'}
+                  </button>
+                  {completedStepCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        markAllPracticeSteps(activePractice.id, activePractice.steps.length, false)
+                      }
+                      title="Reiniciar progreso de pasos"
+                      className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               </div>
+
+              {/* Barra de progreso visual */}
+              <div className="mb-4 rounded-lg bg-slate-50 p-3 border border-slate-100">
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="font-medium text-slate-700">
+                    Progreso: {completedStepCount} de {activePractice.steps.length} pasos completados
+                  </span>
+                  <span className="font-mono font-semibold text-sky-700">
+                    {stepPercent}%
+                  </span>
+                </div>
+                <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-300"
+                    style={{ width: `${stepPercent}%` }}
+                  />
+                </div>
+                {completedStepCount === activePractice.steps.length && (
+                  <div className="mt-2.5 flex items-center justify-between rounded-md bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800">
+                    <span className="font-medium">
+                      🎉 ¡Completaste todos los pasos de esta práctica!
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('quiz')}
+                      className="font-semibold underline hover:text-emerald-900"
+                    >
+                      Evaluar entendimiento en el Quiz →
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Tarjetas de pasos */}
+              <div className="space-y-3">
+                {activePractice.steps.map((step, idx) => {
+                  const stepKey = `${activePractice.id}-step-${idx}`;
+                  const isDone = Boolean(stepProgress[stepKey]);
+                  return (
+                    <div
+                      key={idx}
+                      className={`rounded-lg border p-3.5 transition-all ${
+                        isDone
+                          ? 'border-emerald-200 bg-emerald-50/30'
+                          : 'border-slate-200 bg-white'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => toggleStep(activePractice.id, idx)}
+                            className="mt-0.5 shrink-0 text-slate-400 hover:text-emerald-600 transition-colors"
+                            aria-label={isDone ? 'Marcar paso como pendiente' : 'Marcar paso como completado'}
+                          >
+                            {isDone ? (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                            ) : (
+                              <Square className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                            )}
+                          </button>
+                          <div>
+                            <h4
+                              className={`text-sm font-semibold ${
+                                isDone ? 'text-slate-700 line-through' : 'text-slate-900'
+                              }`}
+                            >
+                              <span className="font-mono text-xs text-slate-400 mr-1.5">
+                                Paso {idx + 1}.
+                              </span>
+                              {step.title}
+                            </h4>
+                            <p className="mt-1 text-xs leading-relaxed text-slate-700">
+                              {step.instruction}
+                            </p>
+                            <p className="mt-1.5 text-xs text-slate-500">
+                              <strong className="font-medium text-slate-700">Qué observar:</strong>{' '}
+                              {step.observe}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleStep(activePractice.id, idx)}
+                          className={`shrink-0 rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                            isDone
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          {isDone ? 'Realizado' : 'Marcar listo'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
+
+            {/* Observación y Registro en Bitácora */}
+            {scienceInsight && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 border-b border-slate-100">
+                <div className="mb-2 flex items-center gap-2">
+                  <ClipboardList className="h-4 w-4 text-sky-700" aria-hidden="true" />
+                  <h3 className="font-display text-sm font-semibold text-slate-900">
+                    🔬 Observación y Registro en Bitácora de Clase
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-700 leading-relaxed">
+                  {scienceInsight.labPrompt}
+                </p>
+              </div>
+            )}
 
             {/* Seguridad + Punto de revisión antes de energizar */}
             <div className="grid grid-cols-1 gap-5 border-b border-slate-100 pb-5 md:grid-cols-2">
@@ -702,232 +911,6 @@ function QuizSection({ practice }: { practice: GuidedPractice }) {
           >
             {currentIdx + 1 < questions.length ? 'Siguiente pregunta' : 'Ver resultado final'}
           </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function EmbeddedPracticeSim({
-  preset,
-  onLaunchFull,
-}: {
-  preset: SimulatorPreset;
-  onLaunchFull: () => void;
-}) {
-  const [localState, setLocalState] = useState<{
-    pressed: boolean;
-    material: TestMaterialId;
-    diag: DiagnosticScenario;
-    solder: SolderJointQuality;
-    light: number;
-    temp: number;
-  }>({
-    pressed: preset.pullPressed ?? false,
-    material: 'copper',
-    diag: preset.diagScenario ?? 'healthy',
-    solder: preset.solderJoint ?? 'good',
-    light: preset.lightPercent ?? 65,
-    temp: preset.tempCelsius ?? 25,
-  });
-
-  const matRes = evaluateMaterialBridge(localState.material, preset.ohmVoltage ?? 5);
-  const diagRes = measureMultimeter(
-    localState.diag,
-    preset.meterMode ?? 'voltage',
-    preset.redProbe ?? 'N2',
-    preset.blackProbe ?? 'GND'
-  );
-  const pcbRes = evaluatePcbDesign({
-    revision: preset.pcbRevision ?? 'v2-fixed',
-    activeLayers: preset.pcbLayers ?? ['copper', 'mask', 'silkscreen', 'drill'],
-    solderJoint: localState.solder,
-  });
-
-  return (
-    <div className="rounded-xl border border-sky-200 bg-gradient-to-br from-sky-50/70 to-white p-4 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-100 pb-3">
-        <div className="flex items-center gap-2">
-          <span className="flex h-2 w-2 rounded-full bg-sky-600 animate-pulse" />
-          <span className="text-xs font-semibold text-sky-900">
-            Simulador interactivo integrado de la práctica
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={onLaunchFull}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 transition-colors"
-        >
-          <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
-          Abrir en pantalla completa
-        </button>
-      </div>
-
-      <div className="mt-4 flex flex-col gap-3">
-        {preset.moduleId === 'ohms-law' && (
-          <div className="flex flex-col gap-3">
-            <p className="text-xs text-slate-700">
-              Prueba los materiales para comprobar cuáles conducen electricidad (prueba de continuidad en vivo):
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {(Object.keys(TEST_MATERIALS) as TestMaterialId[]).map((matId) => {
-                const mat = TEST_MATERIALS[matId];
-                const active = localState.material === matId;
-                return (
-                  <button
-                    key={matId}
-                    type="button"
-                    onClick={() => setLocalState((s) => ({ ...s, material: matId }))}
-                    className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors ${
-                      active
-                        ? 'border-sky-600 bg-white text-sky-900 shadow-sm'
-                        : 'border-slate-200 bg-white/70 text-slate-700 hover:bg-white'
-                    }`}
-                  >
-                    <span
-                      className="h-2.5 w-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: mat.colorHex }}
-                    />
-                    <span className="truncate">{mat.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex items-center justify-between rounded-lg bg-white p-3 border border-slate-200 text-xs">
-              <span className="font-medium text-slate-800">
-                {matRes.material.name} ({matRes.material.categoryLabel})
-              </span>
-              <span
-                className={`font-mono font-semibold ${
-                  matRes.ledOn ? 'text-emerald-700' : 'text-slate-500'
-                }`}
-              >
-                {matRes.ledOn
-                  ? `LED ENCENDIDO · ${matRes.currentMa.toFixed(1)} mA`
-                  : 'LED APAGADO · 0.0 mA (Aislante)'}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {(preset.moduleId === 'led-resistor' || preset.moduleId === 'pull-resistors') && (
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between rounded-lg bg-white p-4 border border-slate-200">
-              <div className="flex items-center gap-3">
-                <div
-                  className={`h-12 w-12 rounded-full border-2 flex items-center justify-center transition-colors ${
-                    localState.pressed
-                      ? 'bg-red-500 border-red-700 shadow-lg shadow-red-500/50'
-                      : 'bg-slate-200 border-slate-400'
-                  }`}
-                >
-                  <span className="text-[10px] font-bold text-white">
-                    {localState.pressed ? 'ON' : 'OFF'}
-                  </span>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-slate-900">
-                    Estado del pulsador o interruptor
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {localState.pressed
-                      ? 'Circuito cerrado (Señal HIGH / LED encendido)'
-                      : 'Circuito abierto (Señal LOW / LED apagado)'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setLocalState((s) => ({ ...s, pressed: !s.pressed }))}
-                className="rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700"
-              >
-                {localState.pressed ? 'Soltar botón' : 'Presionar botón'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {preset.moduleId === 'multimeter' && (
-          <div className="flex flex-col gap-3">
-            <p className="text-xs text-slate-700">
-              Selecciona el escenario de diagnóstico a investigar con el multímetro:
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {(['healthy', 'broken-wire', 'reversed-led', 'short-circuit'] as DiagnosticScenario[]).map(
-                (scen) => (
-                  <button
-                    key={scen}
-                    type="button"
-                    onClick={() => setLocalState((s) => ({ ...s, diag: scen }))}
-                    className={`rounded-lg border p-2.5 text-left text-xs font-medium transition-colors ${
-                      localState.diag === scen
-                        ? 'border-sky-600 bg-white text-sky-900 shadow-sm font-semibold'
-                        : 'border-slate-200 bg-white/70 text-slate-700'
-                    }`}
-                  >
-                    {scen === 'healthy'
-                      ? 'Circuito sano'
-                      : scen === 'broken-wire'
-                        ? 'Cable roto'
-                        : scen === 'reversed-led'
-                          ? 'LED al revés'
-                          : 'Cortocircuito'}
-                  </button>
-                )
-              )}
-            </div>
-            <div className="rounded-lg bg-slate-900 p-3.5 font-mono text-emerald-400 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-              <span>
-                LECTURA: {diagRes.display} {diagRes.unit}
-              </span>
-              <span className="text-xs text-slate-300">{diagRes.explanation}</span>
-            </div>
-          </div>
-        )}
-
-        {preset.moduleId === 'pcb-soldering' && (
-          <div className="flex flex-col gap-3">
-            <p className="text-xs text-slate-700">Inspección de calidad de soldadura THT:</p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {(['good', 'cold', 'bridge', 'insufficient'] as SolderJointQuality[]).map((j) => (
-                <button
-                  key={j}
-                  type="button"
-                  onClick={() => setLocalState((s) => ({ ...s, solder: j }))}
-                  className={`rounded-lg border p-2.5 text-center text-xs font-medium transition-colors ${
-                    localState.solder === j
-                      ? 'border-sky-600 bg-white text-sky-900 shadow-sm font-semibold'
-                      : 'border-slate-200 bg-white/70 text-slate-700'
-                  }`}
-                >
-                  {j === 'good'
-                    ? 'Correcta'
-                    : j === 'cold'
-                      ? 'Junta fría'
-                      : j === 'bridge'
-                        ? 'Puente'
-                        : 'Insuficiente'}
-                </button>
-              ))}
-            </div>
-            <div className="rounded-lg bg-white p-3 border border-slate-200 text-xs text-slate-800">
-              <strong className="font-semibold text-slate-900">{pcbRes.solderLabel}:</strong>{' '}
-              {pcbRes.solderExplanation}
-            </div>
-          </div>
-        )}
-
-        {(preset.moduleId === 'sensors' || preset.moduleId === 'protoboard') && (
-          <div className="flex items-center justify-between rounded-lg bg-white p-4 border border-slate-200 text-xs text-slate-700">
-            <span>Esta práctica incluye su entorno interactivo completo en el banco de pruebas.</span>
-            <button
-              type="button"
-              onClick={onLaunchFull}
-              className="rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-700"
-            >
-              Abrir banco de pruebas →
-            </button>
-          </div>
         )}
       </div>
     </div>
