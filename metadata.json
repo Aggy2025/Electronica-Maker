@@ -1,0 +1,6 @@
+{
+  "name": "Simulador Electrónica Maker",
+  "description": "Simulador interactivo para explicar los conceptos fundamentales de Electrónica Maker: Ley de Ohm, LEDs, resistencias pull-up/pull-down, sensores, protoboard y multímetro.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
